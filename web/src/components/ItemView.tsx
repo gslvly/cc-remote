@@ -3,6 +3,7 @@ import type { LiveBlock } from '../../../shared/protocol'
 import { shortPath } from '../format'
 import type { Item, ToolItem, ToolStatus, UserItem } from '../session/view'
 import { DiffStat, DiffView, editHunks } from './Diff'
+import { MessageFiles } from './FileChip'
 import { openFile } from './FileSheet'
 import { MessageImages } from './Lightbox'
 import { Markdown } from './Markdown'
@@ -318,6 +319,9 @@ function UserBubble(props: { item: UserItem } & OnRewind) {
               {(uuid) => <MessageImages id={uuid()} count={n()} class="mb-1.5" />}
             </Show>
           )}
+        </Show>
+        <Show when={props.item.files}>
+          {(files) => <MessageFiles paths={files()} class={props.item.text ? 'mb-1.5' : ''} />}
         </Show>
         {longInput(props.item.text) && !full() ? inputHead(props.item.text) : props.item.text}
         <Show when={longInput(props.item.text)}>
