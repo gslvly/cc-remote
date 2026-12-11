@@ -2,9 +2,9 @@ import { createMemo, createSignal, type Element, Errored, For, Loading, Match, S
 import type { DirEntry, RecentDir } from '../../../shared/protocol'
 import { cachedGet } from '../api'
 import { DirBrowser } from '../components/DirBrowser'
+import { LiveSessions } from '../components/LiveSessions'
 import { PushToggle } from '../components/PushToggle'
 import { SdkLine, SdkNotice, useSdk } from '../components/SdkNotice'
-import { StateBadge } from '../components/StateBadge'
 import { QuotaText } from '../components/StatusLine'
 import { ago, basename, errorText, shortPath } from '../format'
 import { useOverview, useQuota } from '../overview'
@@ -68,26 +68,7 @@ export function Home() {
       <SdkNotice sdk={sdk} />
 
       <Show when={live.length}>
-        <section class="mb-6">
-          <h2 class="mb-2 text-xs font-medium tracking-wide text-neutral-500">会话</h2>
-          <ul class="divide-y divide-neutral-800 rounded-xl border border-neutral-800">
-            <For each={live}>
-              {(s) => (
-                <li>
-                  <button onClick={() => go.session(s.id)} class="flex w-full flex-col gap-1 px-3 py-2.5 text-left">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="truncate">{s.title}</span>
-                      <StateBadge state={s.state} terminal={s.terminal} />
-                    </div>
-                    <span class="text-xs text-neutral-500">
-                      {basename(s.cwd)} · {ago(s.lastPromptAt)}
-                    </span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-        </section>
+        <LiveSessions sessions={live} />
       </Show>
 
       <section>
