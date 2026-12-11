@@ -23,7 +23,7 @@ Keywords: `claude-code` `claude-code-remote` `remote-control` `remote-control-al
 - 📱 **Mobile-first PWA**: add it to your home screen from the browser and it becomes an app (full screen, its own icon, nothing to install). Chat stream + tool cards, token-by-token output, resumes where you left off after switching away
 - 🗂️ **Parallel sessions**: switch sessions from the top tab bar; a banner flags pending approvals in other sessions
 - ✅ **Approvals passed straight through**: permission requests (allow / allow for this session / deny), `AskUserQuestion` options, plan approval, interrupt, permission-mode switching (the terminal's `Esc` / `Shift+Tab`)
-- ⌨️ **Everyday terminal moves**: `/` commands and skills, images / screenshots, `!` shell commands, model / effort switching, rewind (double `Esc`), per-session drafts
+- ⌨️ **Everyday terminal moves**: `/` commands and skills, images / screenshots / files, `!` shell commands, model / effort switching, rewind (double `Esc`), per-session drafts
 - 📂 **View and grab files**: tap "打开" on a tool card for any file Claude read or wrote, or turn on "文件" in the browser tab; code with line numbers, rendered Markdown, images / audio / video / PDF inline, download or save to the phone via the system share sheet (limited to roots)
 - 👀 **Watch and take over terminal sessions**: watch sessions running in your computer's terminal live; to keep chatting from the phone, take it over — the terminal's claude is closed and the session resumes on the phone, still hitting the prompt cache. Back at the computer, `claude -c` takes it back
 - 📊 **Status bar**: model, context usage, cache hit rate, 5h / 7d quota — same numbers as the terminal statusline
@@ -349,8 +349,9 @@ Windows enable "AC Power Recovery" / "Restore on AC Power Loss" in the BIOS.
 
 ## Usage
 
-- **Home**: quota (5h / 7d remaining) + all sessions + recent directories / favorites / directory browser
-- **Directory page**: start a new session (images allowed; optionally pick model / effort / permission mode first, otherwise your local settings apply), or open a history session from that directory (sending a message resumes it as a managed session);
+- **Home**: quota (5h / 7d remaining) + all sessions + recent directories / favorites / directory browser;
+  each session row has an × to close it right there (a running one asks first; one open in a terminal can't be closed), and "关闭空闲的 N 个" (close N idle) closes them all at once. Closed sessions are still in the directory page's history
+- **Directory page**: start a new session (images and files allowed; optionally pick model / effort / permission mode first, otherwise your local settings apply), or open a history session from that directory (sending a message resumes it as a managed session);
   tap "编辑" (Edit) to delete sessions (the transcript goes too and can't be recovered; a running one is interrupted first, one still open in a terminal can't be deleted)
 - **Session page**: the tab bar switches between sessions open on the phone in the current directory (new or resumed; ● running / ◐ awaiting approval / ○ idle, `[+]` new).
   Terminal sessions and history sessions opened only for viewing stay out of the tab bar (reach them from Home or the directory page); history sessions are marked in the header, and sending a message resumes them and adds them to the tab bar.
@@ -358,8 +359,10 @@ Windows enable "AC Power Recovery" / "Restore on AC Power Loss" in the BIOS.
   Todo progress shows as a top progress bar; bottom sheets handle permission requests and questions, and plans (ExitPlanMode) can be approved with an option to switch to acceptEdits at the same time
 - **Input box**: typing `/` pops up the commands and skills list (as reported by Claude Code, minus the ones that don't work on the phone; output of commands like `/context` and `/usage` shows up as usual);
   `/clear` can't be sent — use `[+]` for a new session; unsent drafts are kept per session
-- **Images** (like Ctrl+V in the terminal): pick images with the button next to the input box, or paste a screenshot on desktop;
-  images whose long edge exceeds 1568px, that exceed the API's per-image limit, or that aren't JPEG / PNG / GIF / WebP are scaled down proportionally and converted to JPEG — the rest are sent as-is, never upscaled
+- **Images and files**: pick with the paperclip next to the input box (on iOS: photo library, camera, or files), or paste / drag them in on desktop.
+  Images work like Ctrl+V in the terminal and Claude sees them directly: those whose long edge exceeds 1568px, that exceed the API's per-image limit, or that aren't JPEG / PNG / GIF / WebP are scaled down proportionally and converted to JPEG — the rest are sent as-is, never upscaled.
+  Other files (PDFs, spreadsheets, code, archives…, up to 100MB each) upload as soon as they're picked, into `.cc-remote/uploads/` in the session's directory (a duplicate name gets `(2)`; the folder carries an ignore-everything `.gitignore`);
+  sending appends `[附件] <path>` lines to the message and Claude reads them with Read. They show as file chips in the conversation — tap to view full screen. Behind nginx, raise `client_max_body_size` accordingly
 - **`!` commands** (like shell mode in the terminal): input starting with `!` runs directly in the session's directory, without going through Claude; the output is recorded in the conversation and Claude sees it with your next message.
   2-minute time limit, the first 30,000 characters of each output are kept, and the stop button kills a running command; there's no terminal, so anything that asks for a password (`sudo` and the like) can't run
 - **Model / effort / permission mode**: tap the model in the header; applies to this session only (like `/model`, `/effort` and `Shift+Tab` in the terminal) and carries over when the session is resumed;
