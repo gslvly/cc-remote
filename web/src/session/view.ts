@@ -1,4 +1,5 @@
 // 把会话事件归约成可渲染的条目。按不可变方式计算，store.ts 再按 key 合并进 store。
+import { splitFiles } from '../../../shared/attachments'
 import type { EventEnvelope, PermissionRequest, SDKMessage } from '../../../shared/protocol'
 import { duration } from '../format'
 
@@ -20,8 +21,8 @@ export interface ToolItem {
   summary?: string
 }
 
-/** 人输入的。uuid 是它在 transcript 里的 uuid，回退时用；images 是带了几张图片 */
-export type UserItem = { kind: 'user'; key: string; text: string; uuid?: string; images?: number }
+/** 人输入的。uuid 是它在 transcript 里的 uuid，回退时用；images 是带了几张图片，files 是带的文件（从末尾拆出来的路径） */
+export type UserItem = { kind: 'user'; key: string; text: string; uuid?: string; images?: number; files?: string[] }
 
 export type Item =
   | UserItem
@@ -299,10 +300,12 @@ export function applyEvents(v: View, envs: EventEnvelope[]): View {
     // 带上 epoch：服务端重启后 seq 从头数，key 不能和旧条目撞上（合并 store 时按 key 认条目）
     const key = `${v.epoch}.${seq}`
     switch (ev.type) {
-      case 'user_input':
+      case 'user_input': {
         interrupted = false
-        items.push({ kind: 'user', key, text: ev.text, uuid: ev.uuid, images: ev.images })
+        const { text, files } = splitFiles(ev.text)
+        items.push({ kind: 'user', key, text, uuid: ev.uuid, images: ev.images, ...(files.length && { files }) })
         break
+      }
       case 'sdk':
         onSdk(ev.msg, key)
         break

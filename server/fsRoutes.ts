@@ -1,8 +1,10 @@
-// /api/fs/*：选目录时列子目录和文件、新建文件夹、删文件夹，看文件、下载文件，都限定在 roots 内
+// /api/fs/*：选目录时列子目录和文件、新建文件夹、删文件夹，看文件、下载文件，传附件，都限定在 roots 内
 import { Hono } from 'hono'
 import type { DirEntry, FileEntry, FsList, MkdirBody, RmdirBody } from '../shared/protocol'
 import { fileHeaders } from './files'
+import { MAX_UPLOAD } from '../shared/attachments'
 import { checkDir, checkFile, dirEntry, gitBranch, listDirs, listFiles, makeDir, removeDir } from './fs'
+import { removeUpload, safeName, saveUpload, TOO_LARGE } from './uploads'
 
 /** busy(dir)：有会话正在 dir 里（或它下面）跑，这时不让删 */
 export function fsRoutes(roots: string[], busy: (dir: string) => boolean) {
@@ -45,6 +47,25 @@ export function fsRoutes(roots: string[], busy: (dir: string) => boolean) {
     const headers = fileHeaders(f.file, c.req.query('dl') === '1')
     if (c.req.header('if-none-match') === headers.ETag) return c.body(null, 304, headers)
     return new Response(Bun.file(f.file.path), { headers })
+  })
+
+  // 随消息发的文件：请求体就是文件本身，存到 dir 的 .cc-remote/uploads/，返回存下的（重名会改名）
+  fs.post('/upload', async (c) => {
+    const dir = await checkDir(c.req.query('dir'), roots)
+    if (!dir.ok) return c.json({ error: dir.error }, dir.status)
+    const name = safeName(c.req.query('name'))
+    if (!name) return c.json({ error: '文件名不对' }, 400)
+    if (Number(c.req.header('content-length')) > MAX_UPLOAD) return c.json({ error: TOO_LARGE }, 413)
+    const r = await saveUpload(dir.path, name, c.req.raw.body, roots)
+    if (!r.ok) return c.json({ error: r.error }, r.status)
+    return c.json<FileEntry>(r.file)
+  })
+
+  // 发之前点了 × 的
+  fs.post('/upload/rm', async (c) => {
+    const r = await removeUpload((await c.req.json<{ path?: string }>()).path, roots)
+    if (!r.ok) return c.json({ error: r.error }, r.status)
+    return c.json({ ok: true })
   })
 
   fs.post('/mkdir', async (c) => {

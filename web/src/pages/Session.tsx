@@ -50,7 +50,7 @@ export function SessionPage(props: { id: string }) {
   const [picking, setPicking] = createSignal(false)
   /** 要回退到哪条之前（弹层开着）；回退完把它的原文放回输入框 */
   const [rewinding, setRewinding] = createSignal<UserItem>()
-  const [fill, setFill] = createSignal<{ text: string }>()
+  const [fill, setFill] = createSignal<{ text: string; files?: string[] }>()
   /** 压缩的弹层开着（点状态栏的「上下文」） */
   const [compactOpen, setCompactOpen] = createSignal(false)
   /** 空闲、终端没占着才能回退 */
@@ -320,7 +320,7 @@ export function SessionPage(props: { id: string }) {
               preview={() => s.actions.rewind(item.uuid!, 'both', true)}
               onRewind={async (restore) => {
                 await s.actions.rewind(item.uuid!, restore)
-                if (restore !== 'code') setFill({ text: item.text })
+                if (restore !== 'code') setFill({ text: item.text, files: item.files })
                 setRewinding(undefined)
               }}
               onClose={() => setRewinding(undefined)}

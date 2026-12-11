@@ -3,7 +3,8 @@ import type { ImageAttachment, PermissionMode, SessionState } from '../../../sha
 import { loadDraft, saveDraft } from '../draft'
 import { errorText, MODE_BORDER } from '../format'
 import { CommandMenu, slashQuery } from './CommandMenu'
-import { attachments, createImages, ImageButton, ImageStrip } from './Images'
+import { withFiles } from '../../../shared/attachments'
+import { AttachButton, AttachStrip, createAttachments, imagesOf, pathsOf } from './Attachments'
 import { BACK_TO_TERMINAL } from './TerminalBar'
 
 export function Composer(props: {
@@ -19,8 +20,9 @@ export function Composer(props: {
   /** 草稿按它存（会话 id），只取一次 */
   draftKey: string
   /** 换成这段文字（回退后放回的原文）；每次给新对象，同样的文字也会再填一次 */
-  fill?: { text: string }
-  onSend: (text: string, images: ImageAttachment[]) => Promise<unknown>
+  fill?: { text: string; files?: string[] }
+  /** text 末尾已带上附件的路径 */
+  onSend:(text: string, images: ImageAttachment[]) => Promise<unknown>
   /** ! 开头的：在会话目录里跑这条命令（终端里的 shell 模式） */
   onBash: (command: string) => Promise<unknown>
   onInterrupt: () => Promise<unknown>
@@ -33,7 +35,7 @@ export function Composer(props: {
   }
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal('')
-  const images = createImages(setError)
+  const att = createAttachments(() => props.cwd, setError)
   let input: HTMLTextAreaElement | undefined
   /** 量高度用的看不见的同款输入框 */
   let measure: HTMLTextAreaElement | undefined
@@ -41,13 +43,15 @@ export function Composer(props: {
   const busyState = () => props.state === 'starting' || props.state === 'running' || props.state === 'requires_action'
   /** ! 开头就是命令模式，返回要跑的命令 */
   const command = () => (text().startsWith('!') ? text().slice(1).trim() : undefined)
-  const empty = () => command() === '' || (!text().trim() && !images.list().length)
+  const empty = () => command() === '' || (!text().trim() && !att.list().length)
   const showStop = () => busyState() && empty()
 
   createEffect(
     () => props.fill,
     (f) => {
-      if (f) setText(f.text)
+      if (!f) return
+      setText(f.text)
+      if (f.files?.length) void att.restore(f.files)
     },
   )
 
@@ -78,10 +82,10 @@ export function Composer(props: {
 
   const submit = () => {
     if (showStop()) return run(props.onInterrupt)
-    if (empty() || images.pending()) return
+    if (empty() || att.pending()) return
     const cmd = command()
     if (cmd !== undefined) {
-      if (images.list().length) return setError('命令不能带图片')
+      if (att.list().length) return setError('命令不能带附件')
       if (!confirmed()) return
       return run(
         () => props.onBash(cmd),
@@ -90,12 +94,12 @@ export function Composer(props: {
     }
     if (!confirmed()) return
     const t = text()
-    const sent = images.list()
+    const sent = att.list()
     return run(
-      () => props.onSend(t, attachments(sent)),
+      () => props.onSend(withFiles(t, pathsOf(sent)), imagesOf(sent)),
       () => {
         setText('')
-        images.remove(sent)
+        att.remove(sent)
       },
     )
   }
@@ -108,7 +112,10 @@ export function Composer(props: {
   const slash = () => slashQuery(text())
 
   return (
-    <div class="border-t border-neutral-800 bg-neutral-950 px-3 pt-2 pb-[max(0.5rem,var(--safe-bottom,env(safe-area-inset-bottom)))]">
+    <div
+      {...att.dropZone}
+      class="border-t border-neutral-800 bg-neutral-950 px-3 pt-2 pb-[max(0.5rem,var(--safe-bottom,env(safe-area-inset-bottom)))]"
+    >
       <Show when={slash() !== undefined && props.cwd}>
         {(cwd) => <CommandMenu cwd={cwd()} query={slash() ?? ''} onPick={pick} />}
       </Show>
@@ -118,15 +125,15 @@ export function Composer(props: {
       <Show when={error()}>
         <p class="px-1 pb-1 text-xs text-red-400">{error()}</p>
       </Show>
-      <ImageStrip images={images} class="pb-2" />
+      <AttachStrip attachments={att} class="pb-2" />
       <div class="flex items-end gap-2">
-        <ImageButton images={images} class="h-10 w-8" />
+        <AttachButton attachments={att} class="h-10 w-8" />
         <textarea
           ref={input}
           rows={1}
           value={text()}
           onInput={(e) => setText(e.currentTarget.value)}
-          onPaste={images.paste}
+          onPaste={att.paste}
           // Enter 发送，Shift/Option+Enter 换行；输入法选词时的 Enter 不算
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return
@@ -141,6 +148,7 @@ export function Composer(props: {
           enterkeyhint="send"
           placeholder={busyState() ? '排队发给 Claude…' : props.history ? '发消息即续接…' : props.takeover ? '发消息即接管…' : '继续对话…'}
           class={`min-h-10 flex-1 resize-none rounded-2xl border bg-neutral-900 px-3.5 py-2 text-base leading-6 outline-none ${
+            (att.dragging() && 'border-sky-500') ||
             (command() !== undefined && 'border-pink-700') ||
             (props.mode && MODE_BORDER[props.mode]) ||
             'border-neutral-700 focus:border-neutral-500'
@@ -156,7 +164,7 @@ export function Composer(props: {
         />
         <button
           onClick={() => void submit()}
-          disabled={busy() || (!showStop() && (empty() || images.pending()))}
+          disabled={busy() || (!showStop() && (empty() || att.pending()))}
           aria-label={showStop() ? '中断' : '发送'}
           class={`grid size-10 shrink-0 place-items-center rounded-full text-lg disabled:opacity-30 ${
             showStop() ? 'bg-red-500/90 text-white' : 'bg-neutral-100 text-neutral-900'

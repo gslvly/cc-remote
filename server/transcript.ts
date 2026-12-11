@@ -1,6 +1,7 @@
 // 读 transcript（Claude Code 自己写的会话记录），转成会话事件：历史会话和终端会话的内容都从这里来。
 // 用 SDK 的 getSessionMessages：它按 parentUuid 串出主链（只含最近一次压缩之后的部分），与 resume 看到的一致
 import { getSessionInfo, getSessionMessages, type SDKMessage, type SDKSessionInfo, type SessionMessage } from '@anthropic-ai/claude-agent-sdk'
+import { tidyFiles } from '../shared/attachments'
 import type { SessionEvent } from '../shared/protocol'
 import { openTranscript } from './activity'
 import { slim } from './slim'
@@ -8,8 +9,8 @@ import { slim } from './slim'
 /** 第一句只有图没有字时的标题，等有带字的一句再换成它 */
 export const IMAGE_ONLY = '[图片]'
 
-/** 一句话当标题：第一行，最多 80 字 */
-export const promptTitle = (text: string) => text.trim().split('\n')[0]!.slice(0, 80) || IMAGE_ONLY
+/** 一句话当标题：第一行，最多 80 字；只有附件的是「[附件] 文件名」 */
+export const promptTitle = (text: string) => tidyFiles(text).trim().split('\n')[0]!.slice(0, 80) || IMAGE_ONLY
 
 /**
  * 会话标题：/rename 的或终端自动生成的（customTitle 两样都含），没有就用第一句。
@@ -17,7 +18,7 @@ export const promptTitle = (text: string) => text.trim().split('\n')[0]!.slice(0
  * SDK 只在开头 64KB 里找第一句，第一句带了图（一行几百 KB）就找不到，这时自己从文件开头读
  */
 export async function titleOf(s: SDKSessionInfo): Promise<string> {
-  return s.customTitle || s.firstPrompt || (await firstPrompt(s)) || s.summary
+  return s.customTitle || (s.firstPrompt && tidyFiles(s.firstPrompt)) || (await firstPrompt(s)) || s.summary
 }
 
 /**

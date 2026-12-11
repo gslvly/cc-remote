@@ -26,7 +26,8 @@ import type {
 import { api, ApiError, cachedGet } from '../api'
 import { CommandMenu, slashQuery } from '../components/CommandMenu'
 import { DirFiles } from '../components/DirFiles'
-import { attachments, createImages, ImageButton, ImageStrip } from '../components/Images'
+import { withFiles } from '../../../shared/attachments'
+import { AttachButton, AttachStrip, createAttachments, imagesOf, pathsOf } from '../components/Attachments'
 import { ModelSheet } from '../components/ModelSheet'
 import { loadDraft, saveDraft } from '../draft'
 import { StateBadge } from '../components/StateBadge'
@@ -61,7 +62,8 @@ export function DirPage(props: { path: string }) {
   const [picking, setPicking] = createSignal(false)
   const [error, setError] = createSignal('')
   const [busy, setBusy] = createSignal(false)
-  const images = createImages(setError)
+  // 传到目录页的目录（服务端按真实路径存）
+  const att = createAttachments(() => props.path, setError)
   const [tab, setTabRaw] = createSignal<Tab>(localStorage.getItem(TAB_KEY) === 'files' ? 'files' : 'sessions')
   const setTab = (t: Tab) => {
     setTabRaw(t)
@@ -94,8 +96,8 @@ export function DirPage(props: { path: string }) {
     try {
       const body: CreateSessionBody = {
         cwd: info().path,
-        prompt: prompt(),
-        images: attachments(images.list()),
+        prompt: withFiles(prompt(), pathsOf(att.list())),
+        images: imagesOf(att.list()),
         permissionMode: mode(),
         model: model(),
         effort: effort(),
@@ -116,11 +118,11 @@ export function DirPage(props: { path: string }) {
     return (m && MODE_TEXT[m] && `${MODE_BORDER[m]} ${MODE_TEXT[m]}`) || `border-neutral-700 ${choice() ? 'text-neutral-200' : 'text-neutral-500'}`
   }
 
-  // 目录还没取到时画个禁用的占着位置（选图、选模型照样能用）
+  // 目录还没取到时画个禁用的占着位置（加附件、选模型照样能用）
   const startRow = (disabled: () => boolean) => (
     <div class="flex gap-3">
       {/* 图标左边对齐输入框 */}
-      <ImageButton images={images} class="-ml-2 w-10" />
+      <AttachButton attachments={att} class="-ml-2 w-10" />
       <button
         onClick={() => setPicking(true)}
         aria-label="模型和权限模式"
@@ -139,7 +141,10 @@ export function DirPage(props: { path: string }) {
   )
 
   return (
-    <div class="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div
+      {...att.dropZone}
+      class="mx-auto flex min-h-dvh max-w-2xl flex-col gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+    >
       {/* 目录不存在、不在 roots 内（「最近」里可能有 /tmp 这类） */}
       <Errored
         fallback={(err) => (
@@ -157,12 +162,14 @@ export function DirPage(props: { path: string }) {
           ref={input}
           value={prompt()}
           onInput={(e) => setPrompt(e.currentTarget.value)}
-          onPaste={images.paste}
+          onPaste={att.paste}
           placeholder="让 Claude 做什么？"
           rows={4}
-          class="resize-none rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base outline-none focus:border-neutral-500"
+          class={`resize-none rounded-xl border bg-neutral-900 px-3 py-2.5 text-base outline-none ${
+            att.dragging() ? 'border-sky-500' : 'border-neutral-700 focus:border-neutral-500'
+          }`}
         />
-        <ImageStrip images={images} class="-mt-2" />
+        <AttachStrip attachments={att} class="-mt-2" />
         {/* 用 props.path 取命令列表：目录不在 roots 内时服务端报错，列表里显示 */}
         <Show when={slash() !== undefined}>
           <CommandMenu
@@ -179,7 +186,7 @@ export function DirPage(props: { path: string }) {
         </Show>
         <Loading fallback={startRow(() => true)}>
           {/* isPending 顺带读了 info：没取到时 Loading 等它 */}
-          {startRow(() => isPending(() => info()) || (!prompt().trim() && !images.list().length) || images.pending() || busy())}
+          {startRow(() => isPending(() => info()) || (!prompt().trim() && !att.list().length) || att.pending() || busy())}
           <Show when={tab() === 'files'} fallback={<History path={props.path} branch={info().branch} tabs={tabs()} />}>
             <DirFiles path={info().path} tabs={tabs()} />
           </Show>

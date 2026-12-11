@@ -151,4 +151,13 @@ describe('applyEvents', () => {
     expect(tool(v, 'r2')?.images).toBeUndefined()
     expect(tool(v, 'r2')?.output).toBe('[image]\n[image]')
   })
+
+  test('人输入的末尾的附件行拆成 files，文字里不留', () => {
+    const v = feed(
+      { type: 'user_input', text: '总结一下\n\n[附件] /p/.cc-remote/uploads/a.pdf', uuid: 'u1' },
+      { type: 'user_input', text: '没附件', uuid: 'u2' },
+    )
+    expect(v.items[0]).toMatchObject({ kind: 'user', text: '总结一下', files: ['/p/.cc-remote/uploads/a.pdf'] })
+    expect(v.items[1]).not.toHaveProperty('files')
+  })
 })
